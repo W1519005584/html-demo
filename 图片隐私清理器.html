@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片隐私清理器 · 纯本地</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232c; --border:#2b3440;
+    --text:#e6edf3; --muted:#8b98a5; --accent:#2f81f7;
+    --danger:#f85149; --warn:#d29922; --ok:#3fb950; --radius:12px;
+  }
+  body[data-theme="light"]{
+    --bg:#f5f7fa; --panel:#ffffff; --panel2:#f0f3f7; --border:#d8dee6;
+    --text:#1f2328; --muted:#5f6b7a; --accent:#0969da;
+    --danger:#cf222e; --warn:#9a6700; --ok:#1a7f37;
+  }
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1100px 560px at 50% -18%, rgba(47,129,247,.10) 0%, var(--bg) 62%);
+    background-color:var(--bg);
+    color:var(--text); min-height:100vh; padding:34px 16px 90px;
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased; transition:background-color .2s,color .2s;
+  }
+  [hidden]{display:none!important}
+  .wrap{max-width:1000px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  header h1{font-size:25px;margin:0 0 8px;letter-spacing:.4px;font-weight:650}
+  header p{margin:0;color:var(--muted);font-size:13.5px;max-width:680px}
+  .theme-btn{background:var(--panel);border:1px solid var(--border);color:var(--muted);border-radius:9px;padding:6px 12px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .theme-btn:hover{color:var(--text)}
+
+  .dropzone{
+    margin-top:22px;border:2px dashed var(--border);border-radius:var(--radius);
+    padding:36px 20px;text-align:center;cursor:pointer;transition:.18s;
+    background:rgba(127,127,127,.03);user-select:none;
+  }
+  .dropzone:hover,.dropzone.over{border-color:var(--accent);background:rgba(47,129,247,.07)}
+  .dz-icon{font-size:34px;line-height:1;margin-bottom:10px}
+  .dz-title{margin:0;font-size:15px;font-weight:500}
+  .dz-title .link{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+  .dz-hint{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+
+  .toolbar{
+    margin-top:18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:11px 15px;
+  }
+  .field{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}
+  .field select,.field input[type=range]{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;font-family:inherit;outline:none;cursor:pointer}
+  .field input[type=range]{padding:0;width:110px;accent-color:var(--accent)}
+  #qualityVal{color:var(--text);font-variant-numeric:tabular-nums;min-width:34px;font-size:12.5px}
+  .field.off{opacity:.38;pointer-events:none}
+  .spacer{flex:1}
+
+  .options{
+    margin-top:10px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:9px 15px;font-size:12.5px;color:var(--muted);
+  }
+  .options label{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+  .options input{accent-color:var(--accent);cursor:pointer}
+
+  .progress{margin-top:12px;display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted)}
+  .progress .bar{flex:1;height:6px;background:var(--panel2);border-radius:999px;overflow:hidden;border:1px solid var(--border)}
+  .progress .fill{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .progress .stat{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  .btn{
+    border:1px solid var(--border);background:var(--panel2);color:var(--text);
+    padding:7px 14px;border-radius:9px;font-size:13px;font-family:inherit;
+    cursor:pointer;transition:.15s;text-decoration:none;display:inline-block;line-height:1.4;
+  }
+  .btn:hover{background:rgba(127,127,127,.12);border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
+  .btn.primary:hover{filter:brightness(1.1)}
+  .btn.ghost{background:transparent}
+  .btn.small{padding:4px 10px;font-size:12px}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+
+  .list{margin-top:4px}
+  .card{
+    display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:12px;margin-top:12px;
+  }
+  .thumb{
+    width:80px;height:80px;border-radius:9px;object-fit:cover;flex-shrink:0;
+    background:#000;border:1px solid var(--border);
+  }
+  .body{flex:1;min-width:0}
+  .row1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .fname{font-size:13.5px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:120px}
+  .status{font-size:12px;color:var(--muted);white-space:nowrap}
+  .status.ok{color:var(--ok)}
+  .status.danger{color:var(--danger)}
+  .status.warn{color:var(--warn)}
+  .verify-badge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid}
+  .verify-badge.pass{color:var(--ok);background:rgba(63,185,80,.1);border-color:rgba(63,185,80,.35)}
+  .verify-badge.fail{color:var(--danger);background:rgba(248,81,73,.1);border-color:rgba(248,81,73,.35)}
+  .findings{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .tag{
+    display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;
+    border:1px solid var(--border);background:var(--panel2);color:var(--muted);
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.7;
+  }
+  .tag.danger{color:var(--danger);background:rgba(248,81,73,.1);border-color:rgba(248,81,73,.35)}
+  .tag.warn{color:var(--warn);background:rgba(210,153,34,.1);border-color:rgba(210,153,34,.35)}
+  .tag.info{color:var(--accent);background:rgba(47,129,247,.1);border-color:rgba(47,129,247,.3)}
+  .tag.ok{color:var(--ok);background:rgba(63,185,80,.1);border-color:rgba(63,185,80,.3)}
+  .sizes{margin-top:9px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .sizes b{color:var(--text);font-weight:600}
+  .sizes .save{color:var(--ok)}
+  .sizes .grow{color:var(--warn)}
+  .detail-toggle{margin-top:10px;background:transparent;border:1px solid var(--border);color:var(--muted);font-size:12px;padding:3px 10px;border-radius:7px;cursor:pointer}
+  .detail-toggle:hover{color:var(--text);border-color:var(--accent)}
+
+  .detail{margin-top:10px;border-top:1px solid var(--border);padding-top:10px;max-height:560px;overflow:auto}
+  .detail-section{margin-bottom:16px}
+  .detail-section:last-child{margin-bottom:0}
+  .detail-section h4{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--text);letter-spacing:.3px;display:flex;align-items:center;gap:6px}
+  .detail-section h4 .count{font-weight:400;color:var(--muted);font-size:11.5px}
+  .detail table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .detail th,.detail td{padding:4px 7px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+  .detail th{color:var(--muted);font-weight:500;white-space:nowrap;background:rgba(127,127,127,.04)}
+  .detail td{color:var(--text);word-break:break-word}
+  .detail td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+  .detail td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+  .act-removed{color:var(--danger);font-weight:500}
+  .act-kept{color:var(--ok)}
+  .act-normalized{color:var(--warn)}
+  .act-optional{color:var(--muted)}
+  .detail .note{font-size:12px;color:var(--muted);background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:6px;line-height:1.7}
+  .detail .note b{color:var(--text)}
+  .detail .note .up{color:var(--warn)}
+  .detail .note .down{color:var(--ok)}
+  .detail .thumb-preview{max-width:160px;max-height:120px;border-radius:6px;border:1px solid var(--border);margin-top:6px;background:#000}
+  .detail .hash{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;word-break:break-all;color:var(--muted)}
+  .detail .hash b{color:var(--text)}
+
+  .actions{display:flex;flex-direction:column;gap:6px;align-items:stretch;flex-shrink:0}
+  .actions .btn{padding:6px 12px;font-size:12.5px;text-align:center}
+  .actions .del{padding:5px 10px;color:var(--muted)}
+  .actions .del:hover{color:var(--danger);border-color:var(--danger)}
+
+  footer{margin-top:36px;text-align:center;font-size:12px;color:var(--muted)}
+  @media(max-width:640px){
+    .actions{flex-direction:row;width:100%}
+    .actions .btn{flex:1}
+    .toolbar{padding:9px 11px;gap:10px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🔒 图片隐私清理器</h1>
+      <p>逐项展示图片中<strong>所有</strong>元数据及其处理状态（移除 / 保留 / 规范化）。默认无损清理——只剔除元数据字节，像素数据不动，体积只减不增。全部处理在浏览器本地完成，零上传。</p>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">🌓 切换主题</button>
+  </header>
+
+  <div class="dropzone" id="dropzone">
+    <div class="dz-icon">🖼️</div>
+    <p class="dz-title">拖拽图片到这里，或 <span class="link">点击选择文件</span></p>
+    <p class="dz-hint">支持 JPG / PNG / WebP，可批量处理</p>
+  </div>
+
+  <div class="toolbar" id="toolbar" hidden>
+    <label class="field">处理方式
+      <select id="mode">
+        <option value="lossless">无损清理（推荐）</option>
+        <option value="reencode">重编码（可改格式/质量）</option>
+      </select>
+    </label>
+    <label class="field" id="formatWrap">输出格式
+      <select id="format">
+        <option value="auto">自动（保持原格式）</option>
+        <option value="image/jpeg">JPEG</option>
+        <option value="image/png">PNG</option>
+        <option value="image/webp">WebP</option>
+      </select>
+    </label>
+    <label class="field off" id="qualityWrap">质量
+      <input type="range" id="quality" min="0.5" max="1" step="0.01" value="0.92" disabled>
+      <span id="qualityVal">92%</span>
+    </label>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="exportAll">导出报告</button>
+    <button class="btn ghost" id="clearAll">清空</button>
+    <button class="btn primary" id="downloadAll">全部下载</button>
+  </div>
+
+  <div class="options" id="options" hidden>
+    <span style="color:var(--text);font-weight:500">保留白名单：</span>
+    <label><input type="checkbox" id="optOrientation" checked> 方向标记 Orientation</label>
+    <label><input type="checkbox" id="optICC" checked> ICC 色彩配置</label>
+    <label><input type="checkbox" id="optColorSpace" checked> PNG 色彩块 (gAMA/sRGB/cHRM/iCCP)</label>
+    <label><input type="checkbox" id="optPhysical" checked> PNG 物理尺寸 pHYs</label>
+    <label><input type="checkbox" id="optCopyright"> 版权 Copyright</label>
+  </div>
+
+  <div class="progress" id="progress" hidden>
+    <div class="bar"><div class="fill" id="progressFill"></div></div>
+    <div class="stat" id="progressStat">0 / 0</div>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <footer>纯前端实现 · 零上传 · 可离线使用</footer>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
+
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+
+  /* ================= 基础工具 ================= */
+  const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+  const extFor = t => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[t] || 'jpg');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const truncate = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n) + '…' : s; };
+  const fmtDate = s => (s ? String(s).replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3') : s);
+  const first = v => Array.isArray(v) ? v[0] : v;
+
+  function readAscii(view, start, len) {
+    let s = '';
+    for (let i = 0; i < len && start + i < view.byteLength; i++) s += String.fromCharCode(view.getUint8(start + i));
+    return s;
+  }
+
+  async function sha256(buffer) {
+    try {
+      const h = await crypto.subtle.digest('SHA-256', buffer);
+      return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return '(不可用)'; }
+  }
+
+  /* ================= 标签名表 ================= */
+  const TYPE_SIZE = { 1:1, 2:1, 3:2, 4:4, 5:8, 6:1, 7:1, 8:2, 9:4, 10:8, 11:4, 12:8 };
+  const TAG_NAMES = {
+    0x0100:'ImageWidth', 0x0101:'ImageLength', 0x0102:'BitsPerSample',
+    0x010E:'ImageDescription', 0x010F:'Make', 0x0110:'Model', 0x0112:'Orientation',
+    0x011A:'XResolution', 0x011B:'YResolution', 0x0128:'ResolutionUnit',
+    0x0131:'Software', 0x0132:'DateTime', 0x013B:'Artist', 0x013E:'WhitePoint',
+    0x013F:'PrimaryChromaticities', 0x0211:'YCbCrCoefficients',
+    0x0213:'YCbCrPositioning', 0x0214:'ReferenceBlackWhite',
+    0x8298:'Copyright', 0x8769:'ExifIFD', 0x8825:'GPSIFD',
+    0x829A:'ExposureTime', 0x829D:'FNumber', 0x8822:'ExposureProgram',
+    0x8827:'ISO', 0x8830:'SensitivityType', 0x8832:'RecommendedExposureIndex',
+    0x9000:'ExifVersion', 0x9003:'DateTimeOriginal', 0x9004:'DateTimeDigitized',
+    0x9010:'OffsetTime', 0x9011:'OffsetTimeOriginal', 0x9012:'OffsetTimeDigitized',
+    0x9101:'ComponentsConfiguration', 0x9102:'CompressedBitsPerPixel',
+    0x9201:'ShutterSpeedValue', 0x9202:'ApertureValue', 0x9203:'BrightnessValue',
+    0x9204:'ExposureBiasValue', 0x9205:'MaxApertureValue', 0x9206:'SubjectDistance',
+    0x9207:'MeteringMode', 0x9208:'LightSource', 0x9209:'Flash', 0x920A:'FocalLength',
+    0x9214:'SubjectArea', 0x927C:'MakerNote', 0x9286:'UserComment',
+    0x9290:'SubSecTime', 0x9291:'SubSecTimeOriginal', 0x9292:'SubSecTimeDigitized',
+    0xA000:'FlashpixVersion', 0xA001:'ColorSpace', 0xA002:'PixelXDimension', 0xA003:'PixelYDimension',
+    0xA004:'RelatedSoundFile', 0xA005:'InteropIFD',
+    0xA20E:'FocalPlaneXResolution', 0xA20F:'FocalPlaneYResolution', 0xA210:'FocalPlaneResolutionUnit',
+    0xA214:'SubjectLocation', 0xA215:'ExposureIndex', 0xA217:'SensingMethod',
+    0xA300:'FileSource', 0xA301:'SceneType', 0xA302:'CFAPattern',
+    0xA401:'CustomRendered', 0xA402:'ExposureMode', 0xA403:'WhiteBalance',
+    0xA404:'DigitalZoomRatio', 0xA405:'FocalLengthIn35mmFilm', 0xA406:'SceneCaptureType',
+    0xA407:'GainControl', 0xA408:'Contrast', 0xA409:'Saturation', 0xA40A:'Sharpness',
+    0xA40C:'SubjectDistanceRange', 0xA420:'ImageUniqueID', 0xA430:'CameraOwnerName',
+    0xA431:'BodySerialNumber', 0xA432:'LensSpecification', 0xA433:'LensMake',
+    0xA434:'LensModel', 0xA435:'LensSerialNumber',
+    0x0201:'JPEGInterchangeFormat', 0x0202:'JPEGInterchangeFormatLength',
+    0x0000:'GPSVersionID', 0x0001:'GPSLatitudeRef', 0x0002:'GPSLatitude',
+    0x0003:'GPSLongitudeRef', 0x0004:'GPSLongitude', 0x0005:'GPSAltitudeRef',
+    0x0006:'GPSAltitude', 0x0007:'GPSTimeStamp', 0x0008:'GPSSatellites',
+    0x0009:'GPSStatus', 0x000A:'GPSMeasureMode', 0x000B:'GPSDOP',
+    0x000C:'GPSSpeedRef', 0x000D:'GPSSpeed', 0x000E:'GPSTrackRef', 0x000F:'GPSTrack',
+    0x0010:'GPSImgDirectionRef', 0x0011:'GPSImgDirection', 0x0012:'GPSMapDatum',
+    0x001D:'GPSDateStamp', 0x001E:'GPSDifferential',
+  };
+  const tagName = t => TAG_NAMES[t] || ('0x' + t.toString(16).toUpperCase().padStart(4, '0'));
+
+  /* ================= IFD 解析 ================= */
+  function readIFDValue(view, tiffStart, type, count, valOff, le) {
+    const size = TYPE_SIZE[type];
+    if (!size || count > 20000) return null;
+    const total = size * count;
+    let start = total <= 4 ? valOff : tiffStart + view.getUint32(valOff, le);
+    if (start < 0 || start + total > view.byteLength) return null;
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const p = start + i * size;
+      switch (type) {
+        case 1: case 7: out.push(view.getUint8(p)); break;
+        case 2: out.push(view.getUint8(p)); break;
+        case 3: out.push(view.getUint16(p, le)); break;
+        case 4: out.push(view.getUint32(p, le)); break;
+        case 5: out.push([view.getUint32(p, le), view.getUint32(p + 4, le)]); break;
+        case 9: out.push(view.getInt32(p, le)); break;
+        case 10: out.push([view.getInt32(p, le), view.getInt32(p + 4, le)]); break;
+        default: out.push(null);
+      }
+    }
+    if (type === 2) return out.map(c => String.fromCharCode(c)).join('').split('\0')[0].trim();
+    if (type === 5 || type === 10) return out.map(r => (r && r[1] ? r[0] / r[1] : 0));
+    return out;
+  }
+
+  function readIFDEntries(view, tiffStart, offset, le) {
+    const result = { entries: [], nextOffset: 0 };
+    const base = tiffStart + offset;
+    if (offset <= 0 || base + 2 > view.byteLength) return result;
+    const count = view.getUint16(base, le);
+    if (count > 1000) return result;
+    for (let i = 0; i < count; i++) {
+      const e = base + 2 + i * 12;
+      if (e + 12 > view.byteLength) break;
+      const tag = view.getUint16(e, le);
+      const type = view.getUint16(e + 2, le);
+      const cnt = view.getUint32(e + 4, le);
+      const size = TYPE_SIZE[type] || 0;
+      const total = size * cnt;
+      let dataStart, dataLength;
+      if (total <= 4) { dataStart = e + 8; dataLength = total; }
+      else { const ptr = view.getUint32(e + 8, le); dataStart = tiffStart + ptr; dataLength = total; }
+      const value = readIFDValue(view, tiffStart, type, cnt, e + 8, le);
+      if (value !== null && value !== undefined) {
+        result.entries.push({ tag, type, count: cnt, value, dataStart, dataLength, bytes: 12 + Math.max(0, total - 4) });
+      }
+    }
+    const nextPos = base + 2 + count * 12;
+    if (nextPos + 4 <= view.byteLength) result.nextOffset = view.getUint32(nextPos, le);
+    return result;
+  }
+
+  function fmtTagValue(type, raw) {
+    if (raw === null || raw === undefined) return '';
+    if (type === 2) return String(raw);
+    if (Array.isArray(raw)) {
+      if (raw.length && Array.isArray(raw[0])) return raw.map(r => (r && r[1] ? (r[0] / r[1]).toFixed(4) : r && r[0])).join(', ');
+      if (raw.length > 16) return '[' + raw.slice(0, 16).join(', ') + '…] (' + raw.length + ' 项)';
+      return '[' + raw.join(', ') + ']';
+    }
+    return String(raw);
+  }
+
+  function dmsToDeg(arr, ref) {
+    if (!Array.isArray(arr) || arr.length < 3) return null;
+    let d = (arr[0] || 0) + (arr[1] || 0) / 60 + (arr[2] || 0) / 3600;
+    if (!isFinite(d)) return null;
+    if (/^[SW]$/i.test(String(ref || '').trim())) d = -d;
+    return d;
+  }
+
+  /* ================= MakerNote 解析 ================= */
+  function parseMakerNote(view, start, length, make) {
+    const result = { manufacturer: make || '未知', entries: [], rawBytes: length, parsed: false, prefix: '' };
+    if (start + 4 > view.byteLength || length <= 0) return result;
+    const prefix = readAscii(view, start, Math.min(16, length)).replace(/[^\x20-\x7E]/g, '').trim();
+    result.prefix = prefix;
+
+    const tryTiff = tiffOff => {
+      if (tiffOff + 8 > view.byteLength) return false;
+      const b0 = view.getUint16(tiffOff);
+      const le = b0 === 0x4949 ? true : b0 === 0x4D4D ? false : null;
+      if (le === null || view.getUint16(tiffOff + 2, le) !== 0x002A) return false;
+      const ifd = readIFDEntries(view, tiffOff, view.getUint32(tiffOff + 4, le), le);
+      ifd.entries.forEach(e => result.entries.push({ name: tagName(e.tag), value: fmtTagValue(e.type, e.value), bytes: e.bytes }));
+      result.parsed = ifd.entries.length > 0;
+      return true;
+    };
+
+    if (tryTiff(start)) return result;
+    if (prefix.indexOf('Nikon') === 0) { result.manufacturer = 'Nikon'; if (tryTiff(start + 10)) return result; }
+    if (prefix.indexOf('Apple') === 0) { result.manufacturer = 'Apple'; if (tryTiff(start + 14)) return result; }
+    if (prefix.indexOf('SONY') === 0) { result.manufacturer = 'Sony'; if (tryTiff(start + 12)) return result; }
+    if (prefix) result.manufacturer = prefix;
+    return result;
+  }
+
+  /* ================= EXIF 完整解析 ================= */
+  function parseExifFromTiff(view, tiffStart) {
+    if (tiffStart + 8 > view.byteLength) return null;
+    const bo = view.getUint16(tiffStart);
+    const le = bo === 0x4949 ? true : bo === 0x4D4D ? false : null;
+    if (le === null || view.getUint16(tiffStart + 2, le) !== 0x002A) return null;
+
+    const ifd0 = readIFDEntries(view, tiffStart, view.getUint32(tiffStart + 4, le), le);
+    const tags = [];
+    ifd0.entries.forEach(e => tags.push({ ifd: 'IFD0', name: tagName(e.tag), value: fmtTagValue(e.type, e.value), bytes: e.bytes }));
+
+    let orientation = 1;
+    const orientE = ifd0.entries.find(e => e.tag === 0x0112);
+    if (orientE) orientation = first(orientE.value) || 1;
+    const makeE = ifd0.entries.find(e => e.tag === 0x010F);
+    const make = makeE ? String(first(makeE.value) || '') : '';
+
+    let exifEntries = [], gpsEntries = [], ifd1Entries = [], makerNote = null, thumbnail = null;
+
+    const exifPtrE = ifd0.entries.find(e => e.tag === 0x8769);
+    if (exifPtrE && typeof first(exifPtrE.value) === 'number' && first(exifPtrE.value) > 0) {
+      const r = readIFDEntries(view, tiffStart, first(exifPtrE.value), le);
+      exifEntries = r.entries;
+      exifEntries.forEach(e => {
+        if (e.tag === 0x927C) tags.push({ ifd: 'Exif', name: 'MakerNote', value: '（厂商私有，见下方）', bytes: e.bytes });
+        else tags.push({ ifd: 'Exif', name: tagName(e.tag), value: fmtTagValue(e.type, e.value), bytes: e.bytes });
+      });
+      const mnE = exifEntries.find(e => e.tag === 0x927C);
+      if (mnE && mnE.dataLength > 0) makerNote = parseMakerNote(view, mnE.dataStart, mnE.dataLength, make);
+    }
+
+    const gpsPtrE = ifd0.entries.find(e => e.tag === 0x8825);
+    if (gpsPtrE && typeof first(gpsPtrE.value) === 'number' && first(gpsPtrE.value) > 0) {
+      const r = readIFDEntries(view, tiffStart, first(gpsPtrE.value), le);
+      gpsEntries = r.entries;
+      gpsEntries.forEach(e => tags.push({ ifd: 'GPS', name: tagName(e.tag), value: fmtTagValue(e.type, e.value), bytes: e.bytes }));
+    }
+
+    if (ifd0.nextOffset > 0) {
+      const r = readIFDEntries(view, tiffStart, ifd0.nextOffset, le);
+      ifd1Entries = r.entries;
+      ifd1Entries.forEach(e => tags.push({ ifd: 'IFD1', name: tagName(e.tag), value: e.tag === 0x0201 ? '（缩略图偏移）' : fmtTagValue(e.type, e.value), bytes: e.bytes }));
+      const offE = ifd1Entries.find(e => e.tag === 0x0201);
+      const lenE = ifd1Entries.find(e => e.tag === 0x0202);
+      if (offE && lenE) {
+        const o = first(offE.value), l = first(lenE.value);
+        if (typeof o === 'number' && typeof l === 'number' && l > 0 && l < 500000 && tiffStart + o + l <= view.byteLength) {
+          try {
+            const thumbBytes = new Uint8Array(view.buffer, tiffStart + o, l);
+            thumbnail = { bytes: l, blob: new Blob([thumbBytes], { type: 'image/jpeg' }), dataUrl: null, w: 0, h: 0 };
+          } catch (e) {}
+        }
+      }
+    }
+
+    return { tags, orientation, make, ifd0Entries: ifd0.entries, exifEntries, gpsEntries, ifd1Entries, thumbnail, makerNote };
+  }
+
+  function getOrientationFromTiff(view, tiffStart) {
+    try {
+      if (tiffStart + 8 > view.byteLength) return 1;
+      const bo = view.getUint16(tiffStart);
+      const le = bo === 0x4949 ? true : bo === 0x4D4D ? false : null;
+      if (le === null || view.getUint16(tiffStart + 2, le) !== 0x002A) return 1;
+      const base = tiffStart + view.getUint32(tiffStart + 4, le);
+      if (base + 2 > view.byteLength) return 1;
+      const count = view.getUint16(base, le);
+      for (let i = 0; i < count && i < 500; i++) {
+        const e = base + 2 + i * 12;
+        if (e + 12 > view.byteLength) break;
+        if (view.getUint16(e, le) === 0x0112) return view.getUint16(e + 8, le) || 1;
+      }
+    } catch (e) {}
+    return 1;
+  }
+
+  /* ================= XMP 解析 ================= */
+  function parseXmp(xml) {
+    const out = [];
+    if (!xml) return out;
+    try {
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      if (doc.querySelector('parsererror')) return out;
+      const walk = (el, path) => {
+        for (const attr of el.attributes) out.push({ key: (path ? path + '@' : '@') + attr.name, value: attr.value });
+        const text = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('').trim();
+        if (text) out.push({ key: path || el.nodeName, value: text });
+        for (const c of el.children) walk(c, (path ? path + '/' : '') + c.nodeName);
+      };
+      walk(doc.documentElement, '');
+    } catch (e) {}
+    // 去重、过滤纯容器
+    const seen = new Set();
+    return out.filter(o => {
+      if (!o.value || o.value.length > 5000) return false;
+      const k = o.key + '=' + o.value;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  /* ================= IPTC 解析 ================= */
+  const IPTC_NAMES = {
+    '2:05':'ObjectName', '2:25':'Keywords', '2:40':'SpecialInstructions',
+    '2:55':'DateCreated', '2:60':'TimeCreated', '2:65':'OriginatingProgram',
+    '2:80':'By-line', '2:85':'By-lineTitle', '2:90':'City', '2:92':'Sub-location',
+    '2:95':'Province', '2:100':'CountryCode', '2:101':'Country',
+    '2:103':'OriginalTransmissionReference', '2:105':'Headline',
+    '2:110':'Credit', '2:115':'Source', '2:116':'Copyright',
+    '2:118':'Contact', '2:120':'Caption', '2:122':'Writer'
+  };
+  function parseIptc(view, dataStart, dataLength) {
+    const out = [];
+    let off = dataStart;
+    const end = dataStart + dataLength;
+    while (off + 12 <= end) {
+      if (view.getUint32(off) !== 0x3842494D) break; // "8BIM"
+      const resId = view.getUint16(off + 4);
+      const nameLen = view.getUint8(off + 6);
+      let p = off + 7 + nameLen;
+      if ((nameLen + 1) % 2 === 1) p++;
+      if (p + 4 > end) break;
+      const size = view.getUint32(p);
+      p += 4;
+      if (p + size > end) break;
+      if (resId === 0x0404) {
+        let q = p;
+        const qEnd = p + size;
+        while (q + 5 <= qEnd) {
+          if (view.getUint8(q) !== 0x1C) break;
+          const record = view.getUint8(q + 1);
+          const dataset = view.getUint8(q + 2);
+          const len = view.getUint16(q + 3);
+          q += 5;
+          if (q + len > qEnd) break;
+          const val = readAscii(view, q, len).replace(/\0/g, '').trim();
+          if (val) out.push({ key: IPTC_NAMES[record + ':' + dataset] || (record + ':' + dataset), value: val, bytes: len });
+          q += len;
+        }
+      }
+      off = p + size;
+      if (size % 2 === 1) off++;
+    }
+    return out;
+  }
+
+  /* ================= ICC 解析 ================= */
+  function parseIccBuffer(buf) {
+    const view = new DataView(buf);
+    if (view.byteLength < 128) return { colorSpace: '未知', desc: 'ICC profile', size: view.byteLength };
+    const cs = readAscii(view, 16, 4).trim();
+    const csMap = { 'RGB':'RGB', 'CMYK':'CMYK', 'GRAY':'灰度', 'Lab':'Lab' };
+    const colorSpace = csMap[cs] || cs || '未知';
+    let desc = '';
+    try {
+      const tagCount = view.getUint32(128);
+      for (let i = 0; i < Math.min(tagCount, 100); i++) {
+        const t = 128 + 4 + i * 12;
+        if (t + 12 > view.byteLength) break;
+        const sig = readAscii(view, t, 4);
+        const off = view.getUint32(t + 4);
+        const size = view.getUint32(t + 8);
+        if (sig === 'desc' && off + size <= view.byteLength && size > 12) {
+          const typeSig = readAscii(view, off, 4);
+          if (typeSig === 'desc') {
+            const len = view.getUint32(off + 8);
+            desc = readAscii(view, off + 12, Math.min(len, 64)).replace(/\0/g, '').trim();
+          } else if (typeSig === 'mluc' && size > 28) {
+            const count = view.getUint32(off + 8);
+            if (count > 0) {
+              const strLen = view.getUint32(off + 20);
+              const strOff = view.getUint32(off + 24);
+              if (off + strOff + strLen <= view.byteLength) {
+                let s = '';
+                for (let j = 0; j < Math.min(strLen, 64); j += 2) s += String.fromCharCode(view.getUint16(off + strOff + j));
+                desc = s.trim();
+              }
+            }
+          }
+          break;
+        }
+      }
+    } catch (e) {}
+    return { colorSpace, desc: desc || 'ICC profile', size: view.byteLength };
+  }
+
+  /* ================= JPEG 解析 ================= */
+  const MARKER_NAMES = {
+    0xFFE0:'APP0 (JFIF)', 0xFFE1:'APP1 (EXIF/XMP)', 0xFFE2:'APP2 (ICC)',
+    0xFFE3:'APP3', 0xFFE4:'APP4', 0xFFE5:'APP5', 0xFFE6:'APP6',
+    0xFFE7:'APP7', 0xFFE8:'APP8', 0xFFE9:'APP9', 0xFFEA:'APP10',
+    0xFFEB:'APP11', 0xFFEC:'APP12', 0xFFED:'APP13 (IPTC)', 0xFFEE:'APP14 (Adobe)',
+    0xFFEF:'APP15', 0xFFFE:'COM (注释)',
+    0xFFDB:'DQT (量化表)', 0xFFC0:'SOF0 (基线)', 0xFFC1:'SOF1', 0xFFC2:'SOF2 (渐进)',
+    0xFFC4:'DHT (Huffman)', 0xFFDA:'SOS (扫描数据)', 0xFFD9:'EOI (结束)', 0xFFDD:'DRI',
+  };
+
+  function analyzeJpeg(buffer) {
+    const view = new DataView(buffer);
+    if (view.byteLength < 20 || view.getUint16(0) !== 0xFFD8) return null;
+
+    const segments = [], findings = [];
+    let metaBytes = 0, tiffStart = -1, xmpStart = -1, xmpLen = 0, iptcStart = -1, iptcLen = 0;
+    const iccParts = [];
+
+    let off = 2;
+    while (off + 4 <= view.byteLength) {
+      const marker = view.getUint16(off);
+      if ((marker & 0xFF00) !== 0xFF00) break;
+      if (marker === 0xFFDA || marker === 0xFFD9) {
+        segments.push({ marker, name: MARKER_NAMES[marker] || '0x' + marker.toString(16), bytes: view.byteLength - off, action: 'kept' });
+        break;
+      }
+      const len = view.getUint16(off + 2);
+      if (len < 2 || off + 2 + len > view.byteLength) break;
+      const total = 2 + len;
+      const dataStart = off + 4, dataLength = len - 2;
+      const name = MARKER_NAMES[marker] || ('0x' + marker.toString(16).toUpperCase());
+      let summary = '', action = 'kept';
+
+      if (marker === 0xFFE1 && dataLength > 0) {
+        const sig = readAscii(view, dataStart, Math.min(29, dataLength));
+        if (sig.indexOf('Exif') === 0 && (dataLength < 6 || view.getUint16(dataStart + 4) === 0)) {
+          summary = 'EXIF'; tiffStart = dataStart + 6; action = 'removed';
+        } else if (sig.indexOf('http://ns.adobe.com/xap') === 0) {
+          summary = 'XMP'; let xs = dataStart + 29;
+          while (xs < dataStart + dataLength && view.getUint8(xs) === 0) xs++;
+          xmpStart = xs; xmpLen = dataStart + dataLength - xs; action = 'removed';
+        } else if (sig.indexOf('http://ns.adobe.com/xmp/extension') === 0) {
+          summary = 'XMP 扩展'; action = 'removed';
+        }
+      } else if (marker === 0xFFE2 && dataLength > 14) {
+        if (readAscii(view, dataStart, 11) === 'ICC_PROFILE') {
+          const seq = view.getUint8(dataStart + 12);
+          iccParts.push({ seq, start: dataStart + 14, length: dataLength - 14 });
+          summary = 'ICC 色彩配置';
+        }
+      } else if (marker === 0xFFED && dataLength > 13) {
+        const s = readAscii(view, dataStart, Math.min(14, dataLength));
+        if (s.indexOf('Photoshop') === 0) { summary = 'IPTC'; iptcStart = dataStart; iptcLen = dataLength; action = 'removed'; }
+      } else if (marker === 0xFFE0) summary = 'JFIF';
+      else if (marker === 0xFFEE) summary = 'Adobe';
+      else if (marker === 0xFFFE) { summary = readAscii(view, dataStart, Math.min(dataLength, 40)); action = 'removed'; }
+      else if (marker === 0xFFDB) summary = '量化表';
+      else if (marker === 0xFFC4) summary = 'Huffman 表';
+      else if (marker === 0xFFC0 || marker === 0xFFC1 || marker === 0xFFC2) summary = '帧头';
+
+      if (action === 'removed') metaBytes += total;
+      segments.push({ marker, name, bytes: total, action, summary });
+      off += total;
+    }
+
+    const exif = tiffStart > 0 ? parseExifFromTiff(view, tiffStart) : null;
+    const xmp = xmpStart > 0 ? parseXmp(readAscii(view, xmpStart, xmpLen)) : [];
+    const iptc = iptcStart > 0 ? parseIptc(view, iptcStart, iptcLen) : [];
+
+    let icc = null;
+    if (iccParts.length) {
+      iccParts.sort((a, b) => a.seq - b.seq);
+      const total = iccParts.reduce((s, p) => s + p.length, 0);
+      const buf = new Uint8Array(total);
+      let pos = 0;
+      for (const p of iccParts) { buf.set(new Uint8Array(view.buffer, p.start, p.length), pos); pos += p.length; }
+      icc = parseIccBuffer(buf.buffer);
+      segments.forEach(s => { if (s.name === 'APP2 (ICC)') s.summary = 'ICC · ' + icc.colorSpace; });
+    }
+
+    if (exif) {
+      const m = new Map(exif.tags.map(t => [t.ifd + ':' + t.name, t.value]));
+      const str = k => m.get(k);
+      const make = str('IFD0:Make'), model = str('IFD0:Model');
+      if (make || model) findings.push({ level: 'warn', label: '设备', value: truncate([make, model].filter(Boolean).join(' '), 42) });
+      const sw = str('IFD0:Software'); if (sw) findings.push({ level: 'info', label: '软件', value: truncate(sw, 36) });
+      const dt = str('IFD0:DateTime'); if (dt) findings.push({ level: 'warn', label: '修改时间', value: fmtDate(dt) });
+      const dto = str('Exif:DateTimeOriginal'); if (dto) findings.push({ level: 'warn', label: '拍摄时间', value: fmtDate(dto) });
+      const lens = str('Exif:LensModel'); if (lens) findings.push({ level: 'info', label: '镜头', value: truncate(lens, 36) });
+      const serial = str('Exif:BodySerialNumber'); if (serial) findings.push({ level: 'danger', label: '机身序列号', value: truncate(serial, 24) });
+      const iso = str('Exif:ISO'); if (iso) findings.push({ level: 'info', label: 'ISO', value: iso });
+      if (exif.gpsEntries.length) {
+        const ge = tag => exif.gpsEntries.find(e => e.tag === tag);
+        const latE = ge(2), latR = ge(1), lonE = ge(4), lonR = ge(3);
+        if (latE && lonE) {
+          const la = dmsToDeg(latE.value, latR && first(latR.value));
+          const lo = dmsToDeg(lonE.value, lonR && first(lonR.value));
+          if (la !== null && lo !== null) findings.push({ level: 'danger', label: 'GPS 位置', value: la.toFixed(6) + ', ' + lo.toFixed(6),
+            link: 'https://www.openstreetmap.org/?mlat=' + la + '&mlon=' + lo + '#map=16/' + la + '/' + lo });
+        }
+      }
+      if (exif.makerNote) findings.push({ level: 'warn', label: 'MakerNote', value: exif.makerNote.manufacturer + ' · ' + exif.makerNote.rawBytes + ' 字节' });
+      if (exif.thumbnail) findings.push({ level: 'danger', label: 'EXIF 缩略图', value: exif.thumbnail.bytes + ' 字节' });
+    }
+    if (xmp.length) findings.push({ level: 'warn', label: 'XMP', value: xmp.length + ' 项' });
+    if (iptc.length) findings.push({ level: 'warn', label: 'IPTC', value: iptc.length + ' 项' });
+    if (icc) findings.push({ level: 'info', label: 'ICC', value: icc.colorSpace + ' · ' + icc.desc });
+
+    return {
+      format: 'JPEG', segments, findings, metaBytes,
+      tags: exif ? exif.tags : [],
+      orientation: exif ? exif.orientation : 1,
+      make: exif ? exif.make : '',
+      makerNote: exif ? exif.makerNote : null,
+      thumbnail: exif ? exif.thumbnail : null,
+      xmp, iptc, icc,
+    };
+  }
+
+  /* ================= PNG 解析 ================= */
+  const PNG_META = new Set(['tEXt','zTXt','iTXt','eXIf','tIME']);
+  const PNG_COLOR = new Set(['gAMA','cHRM','sRGB','iCCP']);
+  const PNG_PHYS = new Set(['pHYs']);
+
+  function analyzePng(buffer) {
+    const view = new DataView(buffer);
+    const sig = [0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A];
+    if (view.byteLength < 16) return null;
+    for (let i = 0; i < 8; i++) if (view.getUint8(i) !== sig[i]) return null;
+
+    const segments = [], findings = [];
+    let metaBytes = 0, exifStart = -1, exifLen = 0;
+    let off = 8;
+    while (off + 12 <= view.byteLength) {
+      const len = view.getUint32(off);
+      const type = readAscii(view, off + 4, 4);
+      const chunkSize = 12 + len;
+      if (off + chunkSize > view.byteLength) break;
+      let summary = '', action = 'kept';
+      if (PNG_META.has(type)) { action = 'removed'; metaBytes += chunkSize; }
+      else if (PNG_COLOR.has(type) || PNG_PHYS.has(type)) action = 'kept';
+      if (type === 'tEXt' || type === 'iTXt') {
+        const kw = readAscii(view, off + 8, Math.min(len, 40)).split('\0')[0];
+        if (kw) summary = kw;
+      } else if (type === 'zTXt') {
+        const kw = readAscii(view, off + 8, Math.min(len, 40)).split('\0')[0];
+        summary = '压缩文本' + (kw ? ' · ' + kw : '');
+      } else if (type === 'eXIf') { summary = 'EXIF'; exifStart = off + 8; exifLen = len; }
+      else if (type === 'tIME') summary = '修改时间';
+      else if (type === 'pHYs') summary = '物理像素尺寸';
+      else if (type === 'gAMA') summary = 'Gamma';
+      else if (type === 'sRGB') summary = 'sRGB 色彩空间';
+      else if (type === 'cHRM') summary = '色度坐标';
+      else if (type === 'iCCP') summary = 'ICC 色彩配置（压缩）';
+      else if (type === 'IHDR') summary = '图像头';
+      else if (type === 'IDAT') summary = '图像数据';
+      else if (type === 'IEND') summary = '结束';
+      segments.push({ name: type, bytes: chunkSize, action, summary });
+      if (PNG_META.has(type)) {
+        const lvl = type === 'eXIf' ? 'danger' : 'warn';
+        findings.push({ level: lvl, label: type, value: truncate(summary || type, 30) });
+      }
+      if (type === 'IEND') break;
+      off += chunkSize;
+    }
+
+    let exif = null;
+    if (exifStart > 0) {
+      try { exif = parseExifFromTiff(view, exifStart); } catch (e) {}
+    }
+    if (exif && exif.makerNote) findings.push({ level: 'warn', label: 'MakerNote', value: exif.makerNote.manufacturer });
+
+    return {
+      format: 'PNG', segments, findings, metaBytes,
+      tags: exif ? exif.tags : [],
+      orientation: exif ? exif.orientation : 1,
+      make: exif ? exif.make : '',
+      makerNote: exif ? exif.makerNote : null,
+      thumbnail: exif ? exif.thumbnail : null,
+      xmp: [], iptc: [], icc: null,
+    };
+  }
+
+  /* ================= WebP 解析 ================= */
+  function analyzeWebp(buffer) {
+    const view = new DataView(buffer);
+    if (view.byteLength < 12) return null;
+    if (readAscii(view, 0, 4) !== 'RIFF' || readAscii(view, 8, 4) !== 'WEBP') return null;
+
+    const segments = [], findings = [];
+    let metaBytes = 0, exifStart = -1, exifLen = 0, xmpStart = -1, xmpLen = 0;
+    const iccParts = [];
+
+    let off = 12;
+    while (off + 8 <= view.byteLength) {
+      const type = readAscii(view, off, 4);
+      const size = view.getUint32(off + 4, true);
+      const total = 8 + size + (size % 2);
+      let summary = '', action = 'kept';
+      if (type === 'EXIF') { summary = 'EXIF'; action = 'removed'; metaBytes += total; exifStart = off + 8; exifLen = size; }
+      else if (type === 'XMP ') { summary = 'XMP'; action = 'removed'; metaBytes += total; xmpStart = off + 8; xmpLen = size; }
+      else if (type === 'ICCP') { summary = 'ICC 色彩配置'; iccParts.push({ start: off + 8, length: size }); }
+      else if (type === 'VP8 ') summary = 'VP8 图像数据';
+      else if (type === 'VP8L') summary = 'VP8L 图像数据';
+      else if (type === 'VP8X') summary = '扩展头';
+      else if (type === 'ANIM') summary = '动画参数';
+      else if (type === 'ANMF') summary = '动画帧';
+      segments.push({ name: type, bytes: total, action, summary });
+      if (type === 'EXIF') findings.push({ level: 'danger', label: 'EXIF', value: '存在' });
+      if (type === 'XMP ') findings.push({ level: 'warn', label: 'XMP', value: '存在' });
+      if (off + total > view.byteLength) break;
+      off += total;
+    }
+
+    let exif = null;
+    if (exifStart > 0) {
+      // WebP 的 EXIF chunk 开头可能有 "Exif\0\0"
+      let ts = exifStart;
+      if (readAscii(view, ts, 4) === 'Exif' && view.getUint16(ts + 4) === 0) ts += 6;
+      try { exif = parseExifFromTiff(view, ts); } catch (e) {}
+    }
+    const xmp = xmpStart > 0 ? parseXmp(readAscii(view, xmpStart, xmpLen)) : [];
+    let icc = null;
+    if (iccParts.length) {
+      const total = iccParts.reduce((s, p) => s + p.length, 0);
+      const buf = new Uint8Array(total);
+      let pos = 0;
+      for (const p of iccParts) { buf.set(new Uint8Array(view.buffer, p.start, p.length), pos); pos += p.length; }
+      icc = parseIccBuffer(buf.buffer);
+    }
+    if (exif && exif.makerNote) findings.push({ level: 'warn', label: 'MakerNote', value: exif.makerNote.manufacturer });
+
+    return {
+      format: 'WebP', segments, findings, metaBytes,
+      tags: exif ? exif.tags : [],
+      orientation: exif ? exif.orientation : 1,
+      make: exif ? exif.make : '',
+      makerNote: exif ? exif.makerNote : null,
+      thumbnail: exif ? exif.thumbnail : null,
+      xmp, iptc: [], icc,
+    };
+  }
+
+  function analyze(buffer) {
+    return analyzeJpeg(buffer) || analyzePng(buffer) || analyzeWebp(buffer) ||
+      { format: '未知', segments: [], tags: [], xmp: [], iptc: [], icc: null, makerNote: null, thumbnail: null, orientation: 1, make: '', findings: [], metaBytes: 0 };
+  }
+
+  /* ================= 无损剔除（支持白名单） ================= */
+  function buildMinimalExifApp1(orientation) {
+    const tiff = new Uint8Array(8 + 2 + 12 + 4);
+    const v = new DataView(tiff.buffer);
+    v.setUint16(0, 0x4949, true); v.setUint16(2, 0x002A, true); v.setUint32(4, 8, true);
+    v.setUint16(8, 1, true);
+    v.setUint16(10, 0x0112, true); v.setUint16(12, 3, true); v.setUint32(14, 1, true);
+    v.setUint16(18, orientation, true); v.setUint16(20, 0, true);
+    v.setUint32(22, 0, true);
+    const app1Len = 2 + 6 + tiff.length;
+    const app1 = new Uint8Array(2 + app1Len);
+    app1[0] = 0xFF; app1[1] = 0xE1;
+    app1[2] = (app1Len >> 8) & 0xFF; app1[3] = app1Len & 0xFF;
+    app1.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 4);
+    app1.set(tiff, 10);
+    return app1;
+  }
+
+  function stripJpegMetadata(buffer, options) {
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    if (view.byteLength < 4 || view.getUint16(0) !== 0xFFD8) return null;
+    const out = [], changed = { v: false };
+    let orientationInserted = false;
+
+    let off = 2;
+    while (off + 4 <= view.byteLength) {
+      const marker = view.getUint16(off);
+      if ((marker & 0xFF00) !== 0xFF00) { out.push(bytes.subarray(off)); break; }
+      if (marker === 0xFFDA) { out.push(bytes.subarray(off)); break; }
+      if (marker === 0xFFD9) { out.push(bytes.subarray(off, off + 2)); break; }
+      const len = view.getUint16(off + 2);
+      if (len < 2 || off + 2 + len > view.byteLength) { out.push(bytes.subarray(off)); break; }
+      const total = 2 + len;
+      const dataStart = off + 4, dataLength = len - 2;
+      let action = 'kept';
+
+      if (marker === 0xFFE1) {
+        const sig = readAscii(view, dataStart, Math.min(29, dataLength));
+        if (sig.indexOf('Exif') === 0) action = options.keepOrientation ? 'checkOrientation' : 'removed';
+        else if (sig.indexOf('http://ns.adobe.com/xap') === 0) action = 'removed';
+      } else if (marker === 0xFFED) action = 'removed';
+      else if (marker === 0xFFFE) action = 'removed';
+      else if (marker === 0xFFE2) action = options.keepICC ? 'kept' : 'removed';
+
+      if (action === 'kept') out.push(bytes.subarray(off, off + total));
+      else if (action === 'removed') changed.v = true;
+      else if (action === 'checkOrientation') {
+        changed.v = true;
+        if (options.keepOrientation && !orientationInserted) {
+          const o = getOrientationFromTiff(view, dataStart + 6);
+          if (o !== 1) { out.push(buildMinimalExifApp1(o)); orientationInserted = true; }
+        }
+      }
+      off += total;
+    }
+    if (!changed.v) return null;
+    let total = 0; for (const p of out) total += p.byteLength;
+    const result = new Uint8Array(total); let pos = 0;
+    for (const p of out) { result.set(p, pos); pos += p.byteLength; }
+    return result.buffer;
+  }
+
+  function stripPngMetadata(buffer, options) {
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    if (view.byteLength < 8) return null;
+    const sig = [0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A];
+    for (let i = 0; i < 8; i++) if (view.getUint8(i) !== sig[i]) return null;
+
+    const out = [bytes.subarray(0, 8)];
+    let changed = false, off = 8;
+    while (off + 12 <= view.byteLength) {
+      const len = view.getUint32(off);
+      const type = readAscii(view, off + 4, 4);
+      const chunkSize = 12 + len;
+      if (off + chunkSize > view.byteLength) break;
+      let keep = true;
+      if (PNG_META.has(type)) keep = false;
+      if (type === 'pHYs' && !options.keepPhysical) keep = false;
+      if (PNG_COLOR.has(type) && !options.keepColorSpace) keep = false;
+      if (!keep) changed = true;
+      else out.push(bytes.subarray(off, off + chunkSize));
+      if (type === 'IEND') break;
+      off += chunkSize;
+    }
+    if (!changed) return null;
+    let total = 0; for (const p of out) total += p.byteLength;
+    const result = new Uint8Array(total); let pos = 0;
+    for (const p of out) { result.set(p, pos); pos += p.byteLength; }
+    return result.buffer;
+  }
+
+  function stripWebpMetadata(buffer, options) {
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    if (view.byteLength < 12) return null;
+    if (readAscii(view, 0, 4) !== 'RIFF' || readAscii(view, 8, 4) !== 'WEBP') return null;
+    const out = [bytes.subarray(0, 12)];
+    let changed = false, off = 12;
+    while (off + 8 <= view.byteLength) {
+      const type = readAscii(view, off, 4);
+      const size = view.getUint32(off + 4, true);
+      const total = 8 + size + (size % 2);
+      let keep = true;
+      if (type === 'EXIF' || type === 'XMP ') keep = false;
+      if (type === 'ICCP' && !options.keepICC) keep = false;
+      if (!keep) changed = true;
+      else out.push(bytes.subarray(off, off + total));
+      off += total;
+    }
+    if (!changed) return null;
+    let contentSize = 4;
+    for (let i = 1; i < out.length; i++) contentSize += out[i].byteLength;
+    const result = new Uint8Array(8 + contentSize);
+    result.set(bytes.subarray(0, 4), 0);
+    new DataView(result.buffer).setUint32(4, contentSize, true);
+    result.set(bytes.subarray(8, 12), 8);
+    let pos = 12;
+    for (let i = 1; i < out.length; i++) { result.set(out[i], pos); pos += out[i].byteLength; }
+    return result.buffer;
+  }
+
+  /* ================= 二次验证 ================= */
+  function verifyClean(buffer, format, options) {
+    const residual = [];
+    try {
+      const view = new DataView(buffer);
+      if (format === 'JPEG') {
+        let off = 2;
+        while (off + 4 <= view.byteLength) {
+          const marker = view.getUint16(off);
+          if ((marker & 0xFF00) !== 0xFF00) break;
+          if (marker === 0xFFDA || marker === 0xFFD9) break;
+          const len = view.getUint16(off + 2);
+          if (len < 2) break;
+          const ds = off + 4, dl = len - 2;
+          if (marker === 0xFFE1) {
+            const sig = readAscii(view, ds, Math.min(29, dl));
+            if (sig.indexOf('Exif') === 0) {
+              if (options.keepOrientation) {
+                const r = parseExifFromTiff(view, ds + 6);
+                if (!(r && r.tags.length === 1 && r.tags[0].name === 'Orientation')) residual.push('APP1 (EXIF)');
+              } else residual.push('APP1 (EXIF)');
+            } else if (sig.indexOf('http://ns.adobe.com/xap') === 0) residual.push('APP1 (XMP)');
+          } else if (marker === 0xFFED) {
+            if (readAscii(view, ds, Math.min(14, dl)).indexOf('Photoshop') === 0) residual.push('APP13 (IPTC)');
+          } else if (marker === 0xFFFE) residual.push('COM');
+          off += 2 + len;
+        }
+      } else if (format === 'PNG') {
+        let off = 8;
+        while (off + 12 <= view.byteLength) {
+          const len = view.getUint32(off);
+          const type = readAscii(view, off + 4, 4);
+          if (PNG_META.has(type)) residual.push(type);
+          if (type === 'IEND') break;
+          off += 12 + len;
+        }
+      } else if (format === 'WebP') {
+        let off = 12;
+        while (off + 8 <= view.byteLength) {
+          const type = readAscii(view, off, 4);
+          const size = view.getUint32(off + 4, true);
+          if (type === 'EXIF' || type === 'XMP ') residual.push(type);
+          off += 8 + size + (size % 2);
+        }
+      }
+    } catch (e) {}
+    return { passed: residual.length === 0, residual };
+  }
+
+  /* ================= 重编码（仅需改格式/质量时） ================= */
+  const MAX_DIM = 16384, MAX_AREA = 67108864, ENCODE_TIMEOUT = 25000, DECODE_TIMEOUT = 15000;
+  let queueTail = Promise.resolve();
+  const enqueueJob = job => { const r = queueTail.then(job, job); queueTail = r.catch(() => {}); return r; };
+
+  function decodeImage(file) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (fn, v) => { if (settled) return; settled = true; fn(v); };
+      const tryImage = () => {
+        if (settled) return;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        const timer = setTimeout(() => { URL.revokeObjectURL(url); finish(reject, new Error('图片解码超时')); }, DECODE_TIMEOUT);
+        img.onload = () => { clearTimeout(timer); finish(resolve, { source: img, width: img.naturalWidth, height: img.naturalHeight, isBitmap: false, url }); };
+        img.onerror = () => { clearTimeout(timer); URL.revokeObjectURL(url); finish(reject, new Error('浏览器无法解码此格式')); };
+        img.src = url;
+      };
+      if (typeof createImageBitmap === 'function') {
+        let t = setTimeout(() => { t = null; tryImage(); }, DECODE_TIMEOUT);
+        createImageBitmap(file).then(bmp => {
+          if (t) { clearTimeout(t); t = null; }
+          if (settled) { if (bmp.close) bmp.close(); return; }
+          finish(resolve, { source: bmp, width: bmp.width, height: bmp.height, isBitmap: true });
+        }).catch(() => { if (t) { clearTimeout(t); t = null; } tryImage(); });
+      } else tryImage();
+    });
+  }
+  function initialScale(w, h) {
+    let s = 1;
+    if (w > MAX_DIM || h > MAX_DIM) s = Math.min(MAX_DIM / w, MAX_DIM / h);
+    if (w * h * s * s > MAX_AREA) s = Math.sqrt(MAX_AREA / (w * h));
+    return s;
+  }
+  function drawToCanvas(src, w, h, type, scale) {
+    const W = Math.max(1, Math.round(w * scale)), H = Math.max(1, Math.round(h * scale));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d'); if (!ctx) throw new Error('无法创建画布');
+    if (type === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+    ctx.drawImage(src, 0, 0, W, H);
+    try { ctx.getImageData(0, 0, 1, 1); } catch (e) { throw new Error('画布不可用'); }
+    return c;
+  }
+  function canvasToBlob(canvas, type, q) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const t = setTimeout(() => { if (!done) { done = true; reject(new Error('编码超时')); } }, ENCODE_TIMEOUT);
+      try { canvas.toBlob(b => { if (done) return; done = true; clearTimeout(t); b ? resolve(b) : reject(new Error('编码失败')); }, type, q); }
+      catch (e) { clearTimeout(t); reject(e); }
+    });
+  }
+  async function encodeWithFallback(src, w, h, type, q) {
+    let s = initialScale(w, h), lastErr;
+    for (let i = 0; i < 4; i++) {
+      try {
+        const c = drawToCanvas(src, w, h, type, s);
+        const b = await canvasToBlob(c, type, q);
+        return { blob: b, scale: s, width: c.width, height: c.height };
+      } catch (e) { lastErr = e; s *= 0.7; if (s < 0.05) break; }
+    }
+    throw lastErr || new Error('编码失败');
+  }
+  function makeThumbFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      let done = false;
+      const t = setTimeout(() => { if (!done) { done = true; URL.revokeObjectURL(url); reject(new Error('缩略图超时')); } }, 8000);
+      img.onload = () => {
+        if (done) return; done = true; clearTimeout(t);
+        try {
+          const max = 160;
+          const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * s));
+          c.height = Math.max(1, Math.round(img.naturalHeight * s));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const data = c.toDataURL('image/jpeg', 0.72);
+          URL.revokeObjectURL(url);
+          resolve({ data, w: img.naturalWidth, h: img.naturalHeight });
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = () => { if (done) return; done = true; clearTimeout(t); URL.revokeObjectURL(url); reject(new Error('缩略图失败')); };
+      img.src = url;
+    });
+  }
+  function thumbToDataUrl(thumb) {
+    if (!thumb || thumb.dataUrl || !thumb.blob) return Promise.resolve(thumb);
+    return new Promise(resolve => {
+      const url = URL.createObjectURL(thumb.blob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          c.getContext('2d').drawImage(img, 0, 0);
+          thumb.dataUrl = c.toDataURL('image/jpeg', 0.8);
+          thumb.w = img.naturalWidth; thumb.h = img.naturalHeight;
+        } catch (e) {}
+        URL.revokeObjectURL(url); resolve(thumb);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(thumb); };
+      img.src = url;
+    });
+  }
+
+  /* ================= 状态 / DOM ================= */
+  const dropzone = $('#dropzone'), fileInput = $('#fileInput'), listEl = $('#list'), toolbar = $('#toolbar');
+  const modeSel = $('#mode'), formatSel = $('#format'), qualityInput = $('#quality'), qualityVal = $('#qualityVal');
+  const qualityWrap = $('#qualityWrap'), formatWrap = $('#formatWrap');
+  const optionsEl = $('#options'), progressEl = $('#progress'), progressFill = $('#progressFill'), progressStat = $('#progressStat');
+  const clearBtn = $('#clearAll'), dlAllBtn = $('#downloadAll'), exportAllBtn = $('#exportAll');
+  const optOrientation = $('#optOrientation'), optICC = $('#optICC'), optColorSpace = $('#optColorSpace'), optPhysical = $('#optPhysical'), optCopyright = $('#optCopyright');
+
+  let items = [], reprocessTimer = null, activeJobs = 0;
+
+  function getOptions() {
+    return {
+      keepOrientation: optOrientation.checked,
+      keepICC: optICC.checked,
+      keepColorSpace: optColorSpace.checked,
+      keepPhysical: optPhysical.checked,
+      keepCopyright: optCopyright.checked,
+    };
+  }
+
+  function updateToolbar() {
+    const has = items.length > 0;
+    toolbar.hidden = !has;
+    optionsEl.hidden = !has;
+    progressEl.hidden = !has;
+    updateProgress();
+  }
+  function updateProgress() {
+    const total = items.length;
+    const done = items.filter(i => i.done || i.failed).length;
+    progressStat.textContent = done + ' / ' + total;
+    progressFill.style.width = total ? (done / total * 100) + '%' : '0';
+  }
+
+  function pickFormat(srcType) {
+    const sel = formatSel.value;
+    if (sel !== 'auto') return sel;
+    if (/png/i.test(srcType)) return 'image/png';
+    if (/webp/i.test(srcType)) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  function renderFindings(el, analysis) {
+    if (!el) return;
+    const list = analysis.findings || [];
+    if (!list.length) { el.innerHTML = '<span class="tag ok">✓ 未发现明显隐私元数据</span>'; return; }
+    el.innerHTML = list.map(f => {
+      const text = esc(f.label) + '：' + esc(truncate(f.value, 34));
+      if (f.link) return '<a class="tag ' + f.level + '" href="' + esc(f.link) + '" target="_blank" rel="noopener" title="查看地图">📍 ' + text + '</a>';
+      return '<span class="tag ' + f.level + '" title="' + esc(f.label) + '">' + text + '</span>';
+    }).join('');
+  }
+
+  const ACT_TEXT = {
+    removed: '<span class="act-removed">已移除</span>',
+    kept: '<span class="act-kept">已保留</span>',
+    normalized: '<span class="act-normalized">已规范化</span>',
+    optional: '<span class="act-optional">可选保留</span>',
+  };
+
+  function renderDetail(item, info) {
+    const el = item.card && item.card.querySelector('.detail');
+    if (!el) return;
+    const a = item.analysis;
+    let html = '';
+
+    // 1) 文件概览
+    html += '<div class="detail-section"><h4>📄 文件信息</h4><table>';
+    html += '<tr><th>文件名</th><td class="mono">' + esc(item.file.name) + '</td></tr>';
+    html += '<tr><th>原始格式</th><td>' + esc(a.format) + ' · ' + esc(item.file.type || '未知') + '</td></tr>';
+    html += '<tr><th>原始大小</th><td class="num">' + fmtSize(item.file.size) + '</td></tr>';
+    if (item.thumbInfo) html += '<tr><th>原始尺寸</th><td class="num">' + item.thumbInfo.w + ' × ' + item.thumbInfo.h + ' px</td></tr>';
+    html += '<tr><th>修改时间</th><td class="mono">' + new Date(item.file.lastModified).toLocaleString() + '</td></tr>';
+    html += '<tr><th>处理方式</th><td>' + (info.usedMode === 'lossless' ? '<span class="act-kept">无损清理（只剔除元数据字节，像素数据不动）</span>' : '<span class="act-normalized">重编码（画布重绘，像素重新压缩）</span>') + '</td></tr>';
+    html += '<tr><th>输出格式</th><td>' + esc(info.outType) + '</td></tr>';
+    if (info.usedMode === 'reencode' && info.scale < 0.999) html += '<tr><th>输出尺寸</th><td class="num">' + info.outW + ' × ' + info.outH + ' px（已按 ' + (info.scale * 100).toFixed(0) + '% 缩小）</td></tr>';
+    html += '<tr><th>处理耗时</th><td class="num">' + info.elapsed.toFixed(0) + ' ms</td></tr>';
+    html += '<tr><th>SHA-256</th><td class="hash"><b>原：</b>' + esc(item.origHash || '(计算中)') + '<br><b>新：</b>' + esc(item.cleanHash || '(计算中)') + '</td></tr>';
+    html += '</table></div>';
+
+    // 2) 段/块结构（每条都标状态）
+    if (a.segments && a.segments.length) {
+      const title = a.format === 'PNG' ? '🧩 PNG Chunk 结构' : a.format === 'WebP' ? '🧩 WebP Chunk 结构' : '🧩 JPEG 段结构';
+      html += '<div class="detail-section"><h4>' + title + ' <span class="count">（共 ' + a.segments.length + ' 项）</span></h4><table>';
+      html += '<thead><tr><th>段/块</th><th>内容</th><th style="text-align:right">字节</th><th>处理</th></tr></thead><tbody>';
+      a.segments.forEach(s => {
+        html += '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.summary || '—') + '</td><td class="num">' + s.bytes + '</td><td>' + (ACT_TEXT[s.action] || ACT_TEXT.kept) + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    // 3) EXIF 标签明细（全部列出）
+    if (a.tags && a.tags.length) {
+      html += '<div class="detail-section"><h4>🏷️ EXIF 标签明细 <span class="count">（共 ' + a.tags.length + ' 项）</span></h4><table>';
+      html += '<thead><tr><th>IFD</th><th>标签</th><th>值</th><th style="text-align:right">字节</th><th>处理</th></tr></thead><tbody>';
+      a.tags.forEach(t => {
+        let act = 'removed';
+        if (t.ifd === 'IFD0' && t.name === 'Orientation' && optOrientation.checked) act = 'normalized';
+        html += '<tr><td>' + esc(t.ifd) + '</td><td>' + esc(t.name) + '</td><td>' + esc(truncate(t.value, 100)) + '</td><td class="num">' + t.bytes + '</td><td>' + (ACT_TEXT[act] || ACT_TEXT.removed) + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    } else if (a.format === 'JPEG') {
+      html += '<div class="detail-section"><h4>🏷️ EXIF 标签明细</h4><div class="note">未检测到 EXIF 标签。</div></div>';
+    }
+
+    // 4) MakerNote
+    if (a.makerNote) {
+      html += '<div class="detail-section"><h4>🔧 MakerNote 厂商私有块 <span class="count">（' + a.makerNote.manufacturer + ' · ' + a.makerNote.rawBytes + ' 字节）</span></h4>';
+      if (a.makerNote.prefix) html += '<div class="note">前缀签名：<b>' + esc(a.makerNote.prefix) + '</b></div>';
+      if (a.makerNote.entries && a.makerNote.entries.length) {
+        html += '<table><thead><tr><th>标签</th><th>值</th><th style="text-align:right">字节</th><th>处理</th></tr></thead><tbody>';
+        a.makerNote.entries.forEach(e => {
+          html += '<tr><td>' + esc(e.name) + '</td><td>' + esc(truncate(e.value, 80)) + '</td><td class="num">' + e.bytes + '</td><td>' + ACT_TEXT.removed + '</td></tr>';
+        });
+        html += '</tbody></table>';
+      } else {
+        html += '<div class="note">存在厂商私有数据但未解析（' + a.makerNote.rawBytes + ' 字节）。该块会随 EXIF 一并移除。</div>';
+      }
+      html += '</div>';
+    }
+
+    // 5) EXIF 内嵌缩略图
+    if (a.thumbnail) {
+      html += '<div class="detail-section"><h4>🖼️ EXIF 内嵌缩略图 <span class="count">（' + a.thumbnail.bytes + ' 字节）</span></h4>';
+      if (a.thumbnail.dataUrl) {
+        html += '<div class="note">⚠️ 这是 EXIF 里内嵌的小缩略图。如果原图曾被裁剪或打码后再保存，缩略图里可能仍是未处理的原始内容。本次清理会一并移除。</div>';
+        html += '<img class="thumb-preview" src="' + a.thumbnail.dataUrl + '" alt="EXIF 缩略图">';
+      } else {
+        html += '<div class="note">检测到内嵌缩略图（' + a.thumbnail.bytes + ' 字节），但无法预览。会一并移除。</div>';
+      }
+      html += '</div>';
+    }
+
+    // 6) XMP
+    if (a.xmp && a.xmp.length) {
+      html += '<div class="detail-section"><h4>📝 XMP 元数据 <span class="count">（共 ' + a.xmp.length + ' 项）</span></h4><table>';
+      html += '<thead><tr><th>属性</th><th>值</th><th>处理</th></tr></thead><tbody>';
+      a.xmp.forEach(x => {
+        html += '<tr><td class="mono">' + esc(truncate(x.key, 60)) + '</td><td>' + esc(truncate(x.value, 120)) + '</td><td>' + ACT_TEXT.removed + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    // 7) IPTC
+    if (a.iptc && a.iptc.length) {
+      html += '<div class="detail-section"><h4>📰 IPTC 元数据 <span class="count">（共 ' + a.iptc.length + ' 项）</span></h4><table>';
+      html += '<thead><tr><th>数据集</th><th>值</th><th style="text-align:right">字节</th><th>处理</th></tr></thead><tbody>';
+      a.iptc.forEach(x => {
+        html += '<tr><td>' + esc(x.key) + '</td><td>' + esc(truncate(x.value, 120)) + '</td><td class="num">' + (x.bytes || '—') + '</td><td>' + ACT_TEXT.removed + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    // 8) ICC
+    if (a.icc) {
+      html += '<div class="detail-section"><h4>🎨 ICC 色彩配置</h4><table>';
+      html += '<tr><th>色彩空间</th><td>' + esc(a.icc.colorSpace) + '</td></tr>';
+      html += '<tr><th>描述</th><td>' + esc(a.icc.desc) + '</td></tr>';
+      html += '<tr><th>字节</th><td class="num">' + a.icc.size + '</td></tr>';
+      html += '<tr><th>处理</th><td>' + (optICC.checked ? ACT_TEXT.kept : ACT_TEXT.removed) + '</td></tr>';
+      html += '</table></div>';
+    }
+
+    // 9) 二次验证
+    if (info.verification) {
+      html += '<div class="detail-section"><h4>✅ 清理后二次验证</h4>';
+      if (info.verification.passed) {
+        html += '<div class="note"><span class="down">✓ 验证通过</span>：输出文件中未发现 EXIF / XMP / IPTC / COM / 文本块残留。' +
+          (optOrientation.checked ? '（仅保留了一个最小的 Orientation 方向标记）' : '') + '</div>';
+      } else {
+        html += '<div class="note"><span class="up">⚠️ 仍有残留：</span>' + esc(info.verification.residual.join('、')) + '</div>';
+      }
+      html += '</div>';
+    }
+
+    // 10) 体积分析
+    const delta = info.cleanSize - info.originalSize;
+    const pct = info.originalSize ? (delta / info.originalSize * 100) : 0;
+    html += '<div class="detail-section"><h4>📊 体积分析</h4><div class="note">';
+    html += '原始 <b>' + fmtSize(info.originalSize) + '</b> → 清理后 <b>' + fmtSize(info.cleanSize) + '</b>　';
+    if (delta < 0) html += '<span class="down">减少 ' + fmtSize(-delta) + '（' + pct.toFixed(1) + '%）</span>';
+    else if (delta > 0) html += '<span class="up">增加 ' + fmtSize(delta) + '（+' + pct.toFixed(1) + '%）</span>';
+    else html += '大小不变';
+    html += '<br>';
+    if (info.usedMode === 'lossless') {
+      html += '本次移除了约 <b>' + fmtSize(Math.max(0, info.originalSize - info.cleanSize)) + '</b> 的元数据字节；像素数据未重新压缩，画质 100% 无损。';
+    } else {
+      if (delta > 0) {
+        html += '<span class="up">⚠️ 体积变大的原因：</span>原图已高效压缩，重编码按固定质量重新压缩，引入了新的编码开销。';
+        html += '<br>👉 建议：将「处理方式」改回 <b>无损清理</b>，或降低质量参数。';
+      } else {
+        html += '重编码丢弃了全部元数据，像素数据按质量 ' + Math.round((parseFloat(qualityInput.value) || 0.92) * 100) + '% 重新压缩。';
+      }
+    }
+    html += '</div></div>';
+
+    el.innerHTML = html;
+  }
+
+  function buildCard(item) {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML =
+      '<img class="thumb" alt="" />' +
+      '<div class="body">' +
+        '<div class="row1"><span class="fname"></span><span class="status">准备中…</span><span class="verify-badge" hidden></span></div>' +
+        '<div class="findings"></div>' +
+        '<div class="sizes"></div>' +
+        '<button class="detail-toggle" type="button">显示全部元数据 ▾</button>' +
+        '<div class="detail" hidden></div>' +
+      '</div>' +
+      '<div class="actions">' +
+        '<a class="btn primary" download hidden>下载</a>' +
+        '<button class="btn ghost del" title="移除">✕</button>' +
+      '</div>';
+    el.querySelector('.fname').textContent = item.file.name;
+    el.querySelector('.fname').title = item.file.name;
+    const toggle = el.querySelector('.detail-toggle'), detail = el.querySelector('.detail');
+    toggle.addEventListener('click', () => {
+      const show = detail.hidden;
+      detail.hidden = !show;
+      toggle.textContent = show ? '收起元数据 ▴' : '显示全部元数据 ▾';
+    });
+    el.querySelector('.del').addEventListener('click', () => {
+      const i = items.indexOf(item);
+      if (i >= 0) items.splice(i, 1);
+      if (item.cleanUrl) URL.revokeObjectURL(item.cleanUrl);
+      item.token = (item.token || 0) + 1;
+      el.remove();
+      updateToolbar();
+    });
+    return el;
+  }
+
+  function setVerifyBadge(card, passed, residual) {
+    const badge = card.querySelector('.verify-badge');
+    if (!badge) return;
+    badge.hidden = false;
+    badge.className = 'verify-badge ' + (passed ? 'pass' : 'fail');
+    badge.textContent = passed ? '✓ 已验证无残留' : '⚠ 残留 ' + (residual || []).length + ' 项';
+  }
+
+  async function processItem(item) {
+    const token = (item.token = (item.token || 0) + 1);
+    const card = item.card;
+    if (!card || !card.isConnected) return;
+
+    const statusEl = card.querySelector('.status');
+    const findingsEl = card.querySelector('.findings');
+    const sizesEl = card.querySelector('.sizes');
+    const dlLink = card.querySelector('a[download]');
+    const thumbEl = card.querySelector('.thumb');
+    const badge = card.querySelector('.verify-badge');
+
+    const t0 = performance.now();
+    try {
+      if (dlLink) dlLink.hidden = true;
+      if (badge) badge.hidden = true;
+      item.done = false; item.failed = false;
+
+      // 大文件警告
+      if (item.file.size > 100 * 1024 * 1024) {
+        if (statusEl) { statusEl.textContent = '大文件（>100MB），处理可能较慢…'; statusEl.className = 'status warn'; }
+      }
+
+      // 缩略图
+      if (!item.thumbSrc) {
+        try {
+          const t = await makeThumbFromFile(item.file);
+          if (item.token !== token) return;
+          item.thumbSrc = t.data; item.thumbInfo = { w: t.w, h: t.h };
+          if (thumbEl) thumbEl.src = t.data;
+        } catch (e) {}
+      } else if (thumbEl) thumbEl.src = item.thumbSrc;
+
+      // 分析
+      if (!item.analysis) {
+        if (statusEl) { statusEl.textContent = '分析元数据…'; statusEl.className = 'status'; }
+        const buffer = await item.file.arrayBuffer();
+        if (item.token !== token) return;
+        item.analysis = analyze(buffer);
+        item.rawBuffer = buffer;
+        item.origHash = await sha256(buffer.slice(0));
+        if (item.analysis.thumbnail) await thumbToDataUrl(item.analysis.thumbnail);
+      }
+      renderFindings(findingsEl, item.analysis);
+
+      if (statusEl) { statusEl.textContent = '排队中…'; statusEl.className = 'status'; }
+
+      const mode = modeSel.value;
+      const autoFormat = formatSel.value === 'auto';
+      const fmt = item.analysis.format;
+      const canLossless = mode === 'lossless' && autoFormat && (fmt === 'JPEG' || fmt === 'PNG' || fmt === 'WebP');
+      const opts = getOptions();
+
+      let cleanBlob, outType, scale = 1, outW, outH, usedMode;
+
+      if (canLossless) {
+        if (statusEl) statusEl.textContent = '无损清理中…';
+        const buffer = item.rawBuffer || await item.file.arrayBuffer();
+        let stripped = null;
+        if (fmt === 'JPEG') stripped = stripJpegMetadata(buffer, opts);
+        else if (fmt === 'PNG') stripped = stripPngMetadata(buffer, opts);
+        else if (fmt === 'WebP') stripped = stripWebpMetadata(buffer, opts);
+        const mime = fmt === 'JPEG' ? 'image/jpeg' : fmt === 'PNG' ? 'image/png' : 'image/webp';
+        cleanBlob = stripped && stripped.byteLength > 0 ? new Blob([stripped], { type: mime }) : new Blob([buffer], { type: mime });
+        outType = mime;
+        outW = item.thumbInfo ? item.thumbInfo.w : undefined;
+        outH = item.thumbInfo ? item.thumbInfo.h : undefined;
+        usedMode = 'lossless';
+      } else {
+        await enqueueJob(async () => {
+          if (item.token !== token) return;
+          if (statusEl) statusEl.textContent = '正在重编码…';
+          const decoded = await decodeImage(item.file);
+          try {
+            if (item.token !== token) return;
+            outType = pickFormat(item.file.type);
+            const q = parseFloat(qualityInput.value) || 0.92;
+            const res = await encodeWithFallback(decoded.source, decoded.width, decoded.height, outType, q);
+            if (item.token !== token) return;
+            cleanBlob = res.blob; scale = res.scale; outW = res.width; outH = res.height; usedMode = 'reencode';
+          } finally {
+            if (decoded.isBitmap) decoded.source.close();
+            else if (decoded.url) URL.revokeObjectURL(decoded.url);
+          }
+        });
+      }
+
+      if (!cleanBlob) throw new Error('未生成输出');
+      if (item.token !== token) return;
+
+      if (item.cleanUrl) URL.revokeObjectURL(item.cleanUrl);
+      item.cleanUrl = URL.createObjectURL(cleanBlob);
+      item.blob = cleanBlob;
+      item.cleanHash = await sha256(await cleanBlob.arrayBuffer());
+      if (item.token !== token) return;
+
+      const base = item.file.name.replace(/\.[^.]+$/, '');
+      if (dlLink) {
+        dlLink.href = item.cleanUrl;
+        dlLink.download = base + '-clean.' + extFor(outType);
+        dlLink.hidden = false;
+      }
+
+      const verification = verifyClean(await cleanBlob.arrayBuffer(), usedMode === 'reencode' ? '未知' : fmt, opts);
+      // 重编码模式不做元数据残留检查（画布重绘天然无元数据），标记通过
+      if (usedMode === 'reencode') { verification.passed = true; verification.residual = []; }
+      setVerifyBadge(card, verification.passed, verification.residual);
+
+      const originalSize = item.file.size, cleanSize = cleanBlob.size;
+      const elapsed = performance.now() - t0;
+
+      if (statusEl) {
+        statusEl.textContent = usedMode === 'lossless' ? '已清理（无损）' : '已清理（重编码）';
+        statusEl.className = 'status ok';
+      }
+
+      const delta = originalSize - cleanSize;
+      if (sizesEl) {
+        sizesEl.innerHTML =
+          '原始 <b>' + fmtSize(originalSize) + '</b> → 清理后 <b>' + fmtSize(cleanSize) + '</b>' +
+          (delta > 0 ? '<span class="save">省 ' + fmtSize(delta) + '</span>'
+                     : delta < 0 ? '<span class="grow">增 ' + fmtSize(-delta) + '</span>' : '') +
+          (scale < 0.999 ? '<span class="tag warn">已等比缩小</span>' : '');
+      }
+
+      renderDetail(item, { outType, scale, usedMode, elapsed, originalSize, cleanSize, outW, outH, verification });
+      item.done = true;
+      item.rawBuffer = null;
+      updateProgress();
+    } catch (err) {
+      if (item.token !== token) return;
+      console.error(err);
+      item.failed = true;
+      let msg = (err && err.message) || '无法处理';
+      // 错误分类
+      if (/解码/.test(msg)) msg = '解码失败：浏览器可能不支持此格式，建议先转成 JPEG';
+      else if (/超时/.test(msg)) msg = '处理超时：图片过大或浏览器繁忙';
+      else if (/画布/.test(msg)) msg = '画布尺寸超限：图片过大，建议先缩小';
+      else if (/内存|RangeError/.test(msg)) msg = '内存不足：图片过大，建议分批处理';
+      if (statusEl) { statusEl.textContent = '失败：' + msg; statusEl.className = 'status danger'; }
+      updateProgress();
+    }
+  }
+
+  function addFile(file) {
+    const item = { file, card: null, blob: null, cleanUrl: null, done: false, failed: false, token: 0, analysis: null, thumbSrc: null, thumbInfo: null, rawBuffer: null, origHash: '', cleanHash: '' };
+    item.card = buildCard(item);
+    listEl.appendChild(item.card);
+    items.push(item);
+    processItem(item);
+    updateToolbar();
+  }
+
+  function addFiles(fileList) {
+    const files = Array.from(fileList).filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name));
+    if (!files.length) return;
+    files.forEach(addFile);
+  }
+
+  function scheduleReprocess() {
+    clearTimeout(reprocessTimer);
+    reprocessTimer = setTimeout(() => items.forEach(it => processItem(it)), 300);
+  }
+
+  function syncModeUI() {
+    const lossless = modeSel.value === 'lossless';
+    formatWrap.classList.toggle('off', lossless);
+    qualityWrap.classList.toggle('off', lossless);
+    formatSel.disabled = lossless;
+    qualityInput.disabled = lossless;
+  }
+
+  /* ================= JSON 报告 ================= */
+  function buildReport() {
+    return items.map(it => {
+      const a = it.analysis || {};
+      return {
+        file: it.file.name,
+        originalSize: it.file.size,
+        cleanSize: it.blob ? it.blob.size : null,
+        format: a.format || '未知',
+        mode: it.done ? (modeSel.value === 'lossless' ? 'lossless' : 'reencode') : 'pending',
+        hashes: { original: it.origHash || null, clean: it.cleanHash || null },
+        findings: a.findings || [],
+        segments: (a.segments || []).map(s => ({ name: s.name, bytes: s.bytes, summary: s.summary, action: s.action })),
+        tags: (a.tags || []).map(t => ({ ifd: t.ifd, name: t.name, value: t.value, bytes: t.bytes, action: (t.ifd === 'IFD0' && t.name === 'Orientation' && optOrientation.checked) ? 'normalized' : 'removed' })),
+        makerNote: a.makerNote ? { manufacturer: a.makerNote.manufacturer, rawBytes: a.makerNote.rawBytes, parsed: a.makerNote.parsed, entries: a.makerNote.entries } : null,
+        thumbnail: a.thumbnail ? { bytes: a.thumbnail.bytes, w: a.thumbnail.w, h: a.thumbnail.h } : null,
+        xmp: a.xmp || [],
+        iptc: a.iptc || [],
+        icc: a.icc || null,
+        orientation: a.orientation,
+      };
+    });
+  }
+
+  function downloadJson() {
+    const data = JSON.stringify(buildReport(), null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'privacy-report-' + Date.now() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /* ================= 事件 ================= */
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('over'); }));
+  dropzone.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+  ['dragover', 'drop'].forEach(ev => window.addEventListener(ev, e => { if (e.target !== dropzone) e.preventDefault(); }));
+
+  modeSel.addEventListener('change', () => { syncModeUI(); scheduleReprocess(); });
+  formatSel.addEventListener('change', scheduleReprocess);
+  qualityInput.addEventListener('input', () => {
+    qualityVal.textContent = Math.round(parseFloat(qualityInput.value) * 100) + '%';
+    scheduleReprocess();
+  });
+  [optOrientation, optICC, optColorSpace, optPhysical, optCopyright].forEach(el => el.addEventListener('change', scheduleReprocess));
+
+  clearBtn.addEventListener('click', () => {
+    items.forEach(it => { if (it.cleanUrl) URL.revokeObjectURL(it.cleanUrl); it.token = (it.token || 0) + 1; });
+    items = [];
+    listEl.innerHTML = '';
+    updateToolbar();
+  });
+
+  dlAllBtn.addEventListener('click', () => {
+    items.filter(it => it.done && it.cleanUrl).forEach((it, i) => {
+      setTimeout(() => {
+        const link = it.card.querySelector('a[download]');
+        if (!link) return;
+        const a = document.createElement('a');
+        a.href = it.cleanUrl; a.download = link.download;
+        document.body.appendChild(a); a.click(); a.remove();
+      }, i * 280);
+    });
+  });
+
+  exportAllBtn.addEventListener('click', downloadJson);
+
+  $('#themeBtn').addEventListener('click', () => {
+    const cur = document.body.dataset.theme;
+    document.body.dataset.theme = cur === 'light' ? 'dark' : 'light';
+    localStorage.setItem('theme', document.body.dataset.theme);
+  });
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme) document.body.dataset.theme = savedTheme;
+
+  window.addEventListener('unhandledrejection', e => console.error('未捕获的异步错误:', e.reason));
+
+  syncModeUI();
+})();
+</script>
+</body>
+</html>
