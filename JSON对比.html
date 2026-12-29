@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>JSON Diff · 自动对比</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #0d1117;
+    color: #c9d1d9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    overflow: hidden;
+  }
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+  header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: #161b22;
+    border-bottom: 1px solid #21262d;
+  }
+  .brand { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+  .brand span { color: #2f81f7; }
+  .spacer { flex: 1; }
+  .actions { display: flex; gap: 8px; }
+  .btn {
+    font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; cursor: pointer;
+    background: #21262d; color: #c9d1d9; border: 1px solid #30363d;
+    transition: background .15s, border-color .15s;
+  }
+  .btn:hover { background: #30363d; border-color: #3d444d; }
+
+  main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 1px;
+    background: #21262d;
+  }
+  .pane {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    background: #0d1117;
+    overflow: hidden;
+  }
+
+  /* 下层：显示文字与差异高亮 */
+  .backdrop {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    overflow: hidden;
+    padding: 12px 14px;
+    pointer-events: none;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 20px;
+    letter-spacing: 0;
+    word-spacing: 0;
+    white-space: pre;
+    tab-size: 2;
+    color: #c9d1d9;
+  }
+
+  /* 上层：透明文字的真实输入框（只负责光标与输入） */
+  textarea {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: transparent;
+    color: transparent;
+    caret-color: #c9d1d9;
+    padding: 12px 14px 12px 62px;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    line-height: 20px;
+    letter-spacing: 0;
+    word-spacing: 0;
+    white-space: pre;
+    overflow: auto;
+    overflow-wrap: normal;
+    tab-size: 2;
+  }
+  textarea::placeholder { color: #484f58; }
+  textarea::selection { background: rgba(47,129,247,.35); }
+
+  .line { display: flex; width: max-content; min-width: 100%; }
+  .ln {
+    flex: none;
+    width: 48px;
+    padding-right: 12px;
+    text-align: right;
+    color: #3d444d;
+    user-select: none;
+  }
+  .code { flex: 1; padding-right: 16px; white-space: pre; }
+
+  /* 行级淡背景：帮助定位差异所在行 */
+  .line.has-del { background: rgba(248, 81, 73, 0.14); }
+  .line.has-ins { background: rgba(63, 185, 80, 0.14); }
+  .line.has-del .ln { color: #ff8a82; }
+  .line.has-ins .ln { color: #7ee787; }
+
+  /* 显眼的差异色块 */
+  .hl-del {
+    background: rgba(255, 80, 70, 0.68);
+    color: #ffffff;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(255, 150, 140, 0.9);
+  }
+  .hl-ins {
+    background: rgba(45, 190, 85, 0.62);
+    color: #ffffff;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(120, 255, 160, 0.9);
+  }
+
+  footer {
+    flex: none;
+    padding: 6px 16px;
+    font-size: 12px;
+    color: #8b949e;
+    background: #161b22;
+    border-top: 1px solid #21262d;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  footer.error { color: #ff7b72; }
+  footer.ok { color: #3fb950; }
+
+  @media (max-width: 640px) {
+    main { flex-direction: column; }
+    .ln { width: 36px; }
+    textarea { padding-left: 50px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">JSON <span>Diff</span></div>
+    <div class="spacer"></div>
+    <div class="actions">
+      <button class="btn" id="btnSample">示例</button>
+      <button class="btn" id="btnClear">清空</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="pane">
+      <div class="backdrop" id="backA"></div>
+      <textarea id="inputA" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" placeholder="在此输入或粘贴 JSON A ..."></textarea>
+    </div>
+    <div class="pane">
+      <div class="backdrop" id="backB"></div>
+      <textarea id="inputB" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" placeholder="在此输入或粘贴 JSON B ..."></textarea>
+    </div>
+  </main>
+
+  <footer id="status">就绪 · 输入 JSON 后自动对比</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var inputA = document.getElementById('inputA');
+  var inputB = document.getElementById('inputB');
+  var backA = document.getElementById('backA');
+  var backB = document.getElementById('backB');
+  var statusEl = document.getElementById('status');
+
+  /* ================= 工具 ================= */
+
+  function esc(s) {
+    return s.replace(/[&<>]/g, function (c) {
+      return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;';
+    });
+  }
+
+  function findLine(starts, idx) {
+    var lo = 0, hi = starts.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= idx) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  function errMsg(e, text) {
+    var msg = e && e.message ? e.message : String(e);
+    var pos = e && typeof e.pos === 'number' ? e.pos : -1;
+    if (pos >= 0) {
+      var before = text.slice(0, pos);
+      var line = before.split('\n').length;
+      var col = pos - before.lastIndexOf('\n');
+      msg += '（第 ' + line + ' 行，第 ' + col + ' 列）';
+    }
+    return msg;
+  }
+
+  /* ================= 带位置信息的 JSON 解析器 ================= */
+
+  function parseWithPos(text) {
+    var i = 0, n = text.length;
+
+    function fail(msg) {
+      var e = new Error(msg);
+      e.pos = i;
+      throw e;
+    }
+
+    function skipWs() {
+      while (i < n) {
+        var c = text.charCodeAt(i);
+        if (c === 32 || c === 9 || c === 10 || c === 13) i++;
+        else break;
+      }
+    }
+
+    var numRe = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+
+    function parseNumber() {
+      var start = i;
+      numRe.lastIndex = i;
+      var m = numRe.exec(text);
+      if (!m) fail('Unexpected token ' + JSON.stringify(text[i] || ''));
+      i = numRe.lastIndex;
+      return { type: 'number', value: parseFloat(m[0]), start: start, end: i };
+    }
+
+    function parseString() {
+      var start = i;
+      i++;
+      while (i < n) {
+        var c = text.charCodeAt(i);
+        if (c === 92) { i += 2; continue; }
+        if (c === 34) {
+          i++;
+          var raw = text.slice(start, i);
+          var val;
+          try { val = JSON.parse(raw); } catch (e) { i = start; fail('Invalid string'); }
+          return { type: 'string', value: val, start: start, end: i };
+        }
+        if (c < 32) fail('Invalid character in string');
+        i++;
+      }
+      fail('Unterminated string');
+    }
+
+    function parseObject() {
+      var start = i;
+      i++;
+      var entries = Object.create(null);
+      skipWs();
+      if (i < n && text[i] === '}') { i++; return { type: 'object', start: start, end: i, entries: entries }; }
+      while (true) {
+        skipWs();
+        if (i >= n) fail('Unexpected end of JSON input');
+        if (text[i] !== '"') fail('Expected property name');
+        var keyStart = i;
+        var keyNode = parseString();
+        var key = keyNode.value;
+        skipWs();
+        if (text[i] !== ':') fail("Expected ':' after property name");
+        i++;
+        var valNode = parseValue();
+        entries[key] = { keyStart: keyStart, node: valNode };
+        skipWs();
+        if (i >= n) fail('Unexpected end of JSON input');
+        var ch = text[i];
+        if (ch === ',') { i++; continue; }
+        if (ch === '}') { i++; break; }
+        fail("Expected ',' or '}'");
+      }
+      return { type: 'object', start: start, end: i, entries: entries };
+    }
+
+    function parseArray() {
+      var start = i;
+      i++;
+      var items = [];
+      skipWs();
+      if (i < n && text[i] === ']') { i++; return { type: 'array', start: start, end: i, items: items }; }
+      while (true) {
+        items.push(parseValue());
+        skipWs();
+        if (i >= n) fail('Unexpected end of JSON input');
+        var ch = text[i];
+        if (ch === ',') { i++; continue; }
+        if (ch === ']') { i++; break; }
+        fail("Expected ',' or ']'");
+      }
+      return { type: 'array', start: start, end: i, items: items };
+    }
+
+    function parseValue() {
+      skipWs();
+      if (i >= n) fail('Unexpected end of JSON input');
+      var c = text[i];
+      if (c === '{') return parseObject();
+      if (c === '[') return parseArray();
+      if (c === '"') return parseString();
+      if (c === 't') {
+        if (!text.startsWith('true', i)) fail('Unexpected token');
+        var s = i; i += 4;
+        return { type: 'boolean', value: true, start: s, end: i };
+      }
+      if (c === 'f') {
+        if (!text.startsWith('false', i)) fail('Unexpected token');
+        var s2 = i; i += 5;
+        return { type: 'boolean', value: false, start: s2, end: i };
+      }
+      if (c === 'n') {
+        if (!text.startsWith('null', i)) fail('Unexpected token');
+        var s3 = i; i += 4;
+        return { type: 'null', value: null, start: s3, end: i };
+      }
+      return parseNumber();
+    }
+
+    skipWs();
+    if (i >= n) fail('Unexpected end of JSON input');
+    var node = parseValue();
+    skipWs();
+    if (i < n) fail('Unexpected non-whitespace character after JSON');
+    return node;
+  }
+
+  function tryParse(text) {
+    if (!text || !text.trim()) return { ok: true, empty: true, node: null };
+    try {
+      return { ok: true, empty: false, node: parseWithPos(text) };
+    } catch (e) {
+      return { ok: false, error: e };
+    }
+  }
+
+  /* ================= 结构级 Diff（对象键顺序无关） ================= */
+
+  function diffNodes(a, b, out) {
+    if (a.type !== b.type) {
+      out.changed.push([a, b]);
+      return;
+    }
+    if (a.type === 'object') {
+      var ea = a.entries, eb = b.entries, k;
+      for (k in ea) {
+        if (!(k in eb)) out.removed.push({ start: ea[k].keyStart, end: ea[k].node.end });
+        else diffNodes(ea[k].node, eb[k].node, out);
+      }
+      for (k in eb) {
+        if (!(k in ea)) out.added.push({ start: eb[k].keyStart, end: eb[k].node.end });
+      }
+      return;
+    }
+    if (a.type === 'array') {
+      var n = Math.max(a.items.length, b.items.length);
+      for (var i = 0; i < n; i++) {
+        if (i >= a.items.length) out.added.push({ start: b.items[i].start, end: b.items[i].end });
+        else if (i >= b.items.length) out.removed.push({ start: a.items[i].start, end: a.items[i].end });
+        else diffNodes(a.items[i], b.items[i], out);
+      }
+      return;
+    }
+    if (a.value !== b.value) out.changed.push([a, b]);
+  }
+
+  /* ================= 渲染（行号 + 差异高亮） ================= */
+
+  function renderBackdrop(el, text, ranges) {
+    if (!text) { el.innerHTML = ''; return; }
+
+    var lineStarts = [0];
+    for (var i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) === 10) lineStarts.push(i + 1);
+    }
+
+    var lineRanges = null;
+    if (ranges.length) {
+      lineRanges = [];
+      for (var r = 0; r < ranges.length; r++) {
+        var rg = ranges[r];
+        var a = rg.start < 0 ? 0 : rg.start;
+        var b = rg.end > text.length ? text.length : rg.end;
+        if (b <= a) continue;
+        var la = findLine(lineStarts, a);
+        var lb = findLine(lineStarts, b - 1);
+        for (var ln = la; ln <= lb; ln++) {
+          var ls = lineStarts[ln];
+          var le = (ln + 1 < lineStarts.length) ? lineStarts[ln + 1] - 1 : text.length;
+          var s = a > ls ? a : ls;
+          var e = b < le ? b : le;
+          if (e > s) {
+            if (!lineRanges[ln]) lineRanges[ln] = [];
+            lineRanges[ln].push({ s: s, e: e, cls: rg.cls });
+          }
+        }
+      }
+    }
+
+    var out = [];
+    var total = lineStarts.length;
+    for (var li = 0; li < total; li++) {
+      var lstart = lineStarts[li];
+      var lend = (li + 1 < total) ? lineStarts[li + 1] - 1 : text.length;
+      var html = '';
+      var segs = lineRanges ? lineRanges[li] : null;
+      var hasDel = false, hasIns = false;
+
+      if (segs) {
+        var p = lstart;
+        for (var k = 0; k < segs.length; k++) {
+          var sg = segs[k];
+          if (sg.s > p) html += esc(text.slice(p, sg.s));
+          html += '<span class="' + sg.cls + '">' + esc(text.slice(sg.s, sg.e)) + '</span>';
+          if (sg.cls === 'hl-del') hasDel = true;
+          if (sg.cls === 'hl-ins') hasIns = true;
+          p = sg.e;
+        }
+        if (p < lend) html += esc(text.slice(p, lend));
+      } else {
+        html = esc(text.slice(lstart, lend));
+      }
+
+      var lineCls = 'line';
+      if (hasDel) lineCls += ' has-del';
+      if (hasIns) lineCls += ' has-ins';
+
+      out.push(
+        '<div class="' + lineCls + '"><span class="ln">' + (li + 1) + '</span>' +
+        '<span class="code">' + (html || ' ') + '</span></div>'
+      );
+    }
+    el.innerHTML = out.join('');
+  }
+
+  /* ================= 分析 + 渲染 ================= */
+
+  var lastA = null, lastB = null;
+
+  function analyze() {
+    var textA = inputA.value;
+    var textB = inputB.value;
+
+    if (textA === lastA && textB === lastB) return;
+    lastA = textA;
+    lastB = textB;
+
+    var ra = tryParse(textA);
+    var rb = tryParse(textB);
+
+    var rangesA = [];
+    var rangesB = [];
+    var msg = '';
+    var isError = false;
+    var isOk = false;
+
+    if (!ra.ok) {
+      isError = true;
+      msg = '左侧解析失败：' + errMsg(ra.error, textA);
+    } else if (!rb.ok) {
+      isError = true;
+      msg = '右侧解析失败：' + errMsg(rb.error, textB);
+    } else if (ra.empty && rb.empty) {
+      msg = '就绪 · 输入 JSON 后自动对比';
+    } else if (ra.empty || rb.empty) {
+      msg = ra.empty ? '左侧为空，等待输入' : '右侧为空，等待输入';
+    } else {
+      var t0 = performance.now();
+      var d = { added: [], removed: [], changed: [] };
+      diffNodes(ra.node, rb.node, d);
+
+      for (var i = 0; i < d.removed.length; i++) {
+        rangesA.push({ start: d.removed[i].start, end: d.removed[i].end, cls: 'hl-del' });
+      }
+      for (var j = 0; j < d.added.length; j++) {
+        rangesB.push({ start: d.added[j].start, end: d.added[j].end, cls: 'hl-ins' });
+      }
+      for (var k = 0; k < d.changed.length; k++) {
+        rangesA.push({ start: d.changed[k][0].start, end: d.changed[k][0].end, cls: 'hl-del' });
+        rangesB.push({ start: d.changed[k][1].start, end: d.changed[k][1].end, cls: 'hl-ins' });
+      }
+
+      rangesA.sort(function (x, y) { return x.start - y.start; });
+      rangesB.sort(function (x, y) { return x.start - y.start; });
+
+      var cost = Math.round(performance.now() - t0);
+      var total = d.added.length + d.removed.length + d.changed.length;
+
+      if (total === 0) {
+        isOk = true;
+        msg = '✓ 内容完全一致（对象键顺序不影响比较） · ' + cost + 'ms';
+      } else {
+        msg = '新增 ' + d.added.length + ' 项 · 删除 ' + d.removed.length +
+              ' 项 · 修改 ' + d.changed.length + ' 项 · ' + cost + 'ms';
+      }
+    }
+
+    var stA = inputA.scrollTop, slA = inputA.scrollLeft;
+    var stB = inputB.scrollTop, slB = inputB.scrollLeft;
+
+    renderBackdrop(backA, textA, rangesA);
+    renderBackdrop(backB, textB, rangesB);
+
+    backA.scrollTop = stA; backA.scrollLeft = slA;
+    backB.scrollTop = stB; backB.scrollLeft = slB;
+
+    statusEl.textContent = msg;
+    statusEl.classList.toggle('error', isError);
+    statusEl.classList.toggle('ok', isOk);
+  }
+
+  /* ================= 调度（rAF 合并） ================= */
+
+  var rafId = 0;
+  function schedule() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(function () {
+      rafId = 0;
+      analyze();
+    });
+  }
+
+  inputA.addEventListener('input', schedule);
+  inputB.addEventListener('input', schedule);
+
+  /* Tab 插入两个空格 */
+  [inputA, inputB].forEach(function (ta) {
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        var s = ta.selectionStart, en = ta.selectionEnd;
+        ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(en);
+        ta.selectionStart = ta.selectionEnd = s + 2;
+        schedule();
+      }
+    });
+  });
+
+  /* ================= 滚动同步：左右输入框 + 各自 backdrop ================= */
+
+  var syncingScroll = false;
+
+  function bindScroll(ta, bd, other, otherBd) {
+    ta.addEventListener('scroll', function () {
+      // 自己的 backdrop 始终跟随
+      bd.scrollTop = ta.scrollTop;
+      bd.scrollLeft = ta.scrollLeft;
+
+      // 防止互相触发造成循环
+      if (syncingScroll) return;
+      syncingScroll = true;
+
+      other.scrollTop = ta.scrollTop;
+      other.scrollLeft = ta.scrollLeft;
+      otherBd.scrollTop = ta.scrollTop;
+      otherBd.scrollLeft = ta.scrollLeft;
+
+      setTimeout(function () { syncingScroll = false; }, 0);
+    });
+  }
+
+  bindScroll(inputA, backA, inputB, backB);
+  bindScroll(inputB, backB, inputA, backA);
+
+  /* ================= 按钮 ================= */
+
+  document.getElementById('btnClear').addEventListener('click', function () {
+    inputA.value = '';
+    inputB.value = '';
+    lastA = null;
+    lastB = null;
+    backA.innerHTML = '';
+    backB.innerHTML = '';
+    statusEl.textContent = '就绪 · 输入 JSON 后自动对比';
+    statusEl.classList.remove('error', 'ok');
+    inputA.focus();
+  });
+
+  document.getElementById('btnSample').addEventListener('click', function () {
+    inputA.value = [
+      '{',
+      '  "name": "json-diff",',
+      '  "version": "1.0.0",',
+      '  "private": true,',
+      '  "author": {',
+      '    "name": "Alice",',
+      '    "email": "alice@example.com"',
+      '  },',
+      '  "tags": ["tool", "json"],',
+      '  "deps": {',
+      '    "vue": "^3.4.0",',
+      '    "lodash": "^4.17.21"',
+      '  }',
+      '}'
+    ].join('\n');
+
+    inputB.value = [
+      '{',
+      '  "name": "json-diff",',
+      '  "version": "1.1.0",',
+      '  "private": true,',
+      '  "author": {',
+      '    "email": "alice@example.dev",',
+      '    "name": "Alice",',
+      '    "url": "https://example.dev"',
+      '  },',
+      '  "tags": ["tool", "json", "diff"],',
+      '  "deps": {',
+      '    "vue": "^3.5.0",',
+      '    "lodash": "^4.17.21"',
+      '  }',
+      '}'
+    ].join('\n');
+
+    lastA = null;
+    lastB = null;
+    analyze();
+  });
+
+  /* 初始化 */
+  analyze();
+  inputA.focus();
+})();
+</script>
+</body>
+</html>
